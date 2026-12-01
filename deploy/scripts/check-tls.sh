@@ -45,13 +45,16 @@ for host in "${DOMAINS[@]}"; do
         echo "  PASS  Zertifikat noch ${days} Tage gültig"
     fi
 
-    # 3) TLS-Versionen: 1.0/1.1 müssen abgelehnt werden
+    # 3) TLS-Versionen: 1.0 muss abgelehnt werden.
+    #    WICHTIG: s_client druckt "CONNECTED" schon beim TCP-Connect aus,
+    #    BEVOR der Handshake abgewiesen wird — deshalb zählt nur
+    #    "Cipher is (NONE)" (Handshake fehlgeschlagen = gut).
     if echo | openssl s_client -servername "$host" -connect "$host:443" -tls1 2>/dev/null \
-         | grep -q "CONNECTED"; then
-        echo "  FAIL  TLSv1.0 noch akzeptiert!"
-        FAIL=1
+         | grep -q "Cipher is (NONE)"; then
+        echo "  PASS  TLSv1.0 abgelehnt (Handshake fehlgeschlagen)"
     else
-        echo "  PASS  TLSv1.0 abgelehnt"
+        echo "  FAIL  TLSv1.0 noch akzeptiert (Handshake gelang)!"
+        FAIL=1
     fi
 
     # 4) HSTS-Header
