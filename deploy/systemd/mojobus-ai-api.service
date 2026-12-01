@@ -1,0 +1,76 @@
+# NICHT AUSGEFÜHRT — manuell prüfen und anpassen
+# ============================================================================
+# deploy/systemd/mojobus-ai-api.service
+# Härtung der ai-api Unit (Port 3002, CentminMod / AlmaLinux 9.8).
+# Ziel laut SECURITY-AUDIT.md: Secrets ausschließlich via EnvironmentFile=,
+# unprivilegierter User, Sandbox. Vorlage — NICHT 1:1 aktivieren!
+#
+# Aktivierung (manuell auf dem VPS):
+#   1. Diese Datei nach /etc/systemd/system/ai-api.service kopieren (Backup der alten Unit!)
+#   2. Pfade/User gegen die produktive Umgebung prüfen
+#   3. systemctl daemon-reload && systemctl restart ai-api
+#   4. journalctl -u ai-api -f   → Start ohne "API-Key fehlt" = Env geladen
+# ============================================================================
+
+[Unit]
+Description=MojoBus ai-api (KI-Routen, Port 3002)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# --- Arbeitsverzeichnis + Hauptprozess ---
+# AGENTS.md Regel 4: ffmpeg unter /usr/local/bin/ffmpeg (FFMPEG_PATH setzen,
+# nie /opt/bin/ hartcodieren)
+WorkingDirectory=/home/nginx/domains/mojobus.co/public/server
+ExecStart=/usr/bin/node --max-old-space-size=4096 /home/nginx/domains/mojobus.co/public/server/server.js
+
+# --- Secrets: NUR via EnvironmentFile (niemals Environment= mit Klartext!) ---
+# Datei /etc/systemd/system/ai-api.env: chmod 600, root:root
+# Inhalt (Beispiel, Werte NIE ins Repo/Log):
+#   ANTHROPIC_API_KEY=...
+#   OPENROUTER_API_KEY=...
+#   XAI_API_KEY=...
+#   BOT_CACHE_TOKEN=...
+#   GSC_CLIENT_EMAIL=...
+#   GSC_PRIVATE_KEY=...
+#   ASSISTANT_API_TOKEN=...
+#   FFMPEG_PATH=/usr/local/bin/ffmpeg
+EnvironmentFile=/etc/systemd/system/ai-api.env
+
+# --- Unprivilegierter User (CentminMod-Konvention: nginx-User) ---
+User=nginx
+Group=nginx
+
+# --- Sandbox-Härtung ---
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/nginx/domains/mojobus.co/public/server/uploads /home/nginx/domains/mojobus.co/public/server/music
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=false      # Node/V8 braucht W^X-freundlich; weglassen bei Crash
+RestrictNamespaces=true
+
+# --- Ressourcen-Limits (KI-/Remotion-Last) ---
+LimitNOFILE=65535
+MemoryMax=6G
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+
+# ============================================================================
+# CHECKLISTE:
+# [ ] ai-api.env existiert, chmod 600, keine Keys im Klartext in Unit/Logs
+# [ ] `ss -tlnp | grep 3002` → Bindung nur auf 127.0.0.1
+# [ ] ffmpeg-Pfad: `ls -la /usr/local/bin/ffmpeg` (AGENTS.md Regel 4)
+# [ ] Uploads/Music-Verzeichnisse dem nginx-User schreibbar geben
+# [ ] Start verifizieren: journalctl -u ai-api -f
+# [ ] Rollback-Plan: alte Unit sichern (cp ai-api.service ai-api.service.bak)
+# ============================================================================
