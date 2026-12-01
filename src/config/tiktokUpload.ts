@@ -38,7 +38,7 @@ export function buildContentItemFromUpload(
       : 'Eigener Upload'
 
   return {
-    id: `upload-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    id: `upload-${crypto.randomUUID()}`,
     type: 'post',
     subType: 'media',
     title,

@@ -120,7 +120,7 @@ export function CreateVideoDialog({ open, onOpenChange, onVideoCreated }: Create
       // 4. Ergebnis an Parent übergeben
       const preview = URL.createObjectURL(newFile);
       const newMediaFile: MediaFile = {
-        id: Math.random().toString(36).substr(2, 9),
+        id: crypto.randomUUID(),
         file: newFile,
         name: newFileName,
         type: 'video',

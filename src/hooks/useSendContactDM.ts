@@ -72,12 +72,13 @@ export function useSendContactDM() {
       let encrypted: string;
       let encryptionMethod: 'nip04' | 'nip44';
 
-      if (signer.nip04) {
-        encrypted = await signer.nip04.encrypt(author.pubkey, plaintext);
-        encryptionMethod = 'nip04';
-      } else if (signer.nip44) {
+      // NIP-44 zuerst (nip04 ist deprecated: AES-CBC ohne MAC)
+      if (signer.nip44) {
         encrypted = await signer.nip44.encrypt(author.pubkey, plaintext);
         encryptionMethod = 'nip44';
+      } else if (signer.nip04) {
+        encrypted = await signer.nip04.encrypt(author.pubkey, plaintext);
+        encryptionMethod = 'nip04';
       } else {
         throw new Error('Deine Nostr-Extension unterstützt keine DM-Verschlüsselung (NIP-04/NIP-44).');
       }

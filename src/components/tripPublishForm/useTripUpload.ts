@@ -48,7 +48,7 @@ export function useTripUpload({
       }
 
       const station: TripStation = {
-        id: Math.random().toString(36).substr(2, 9),
+        id: crypto.randomUUID(),
         file,
         preview: previewUrl,
         gpsStatus: 'not_found',

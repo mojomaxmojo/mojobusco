@@ -41,3 +41,10 @@ backup-old-template/
 *.bak
 *~
 redirects/*.bak-*
+
+# ==== Secrets / Schlüsselmaterial (NIE committen!) ====
+*.keystore
+*.jks
+*.p12
+*.pem
+*.rsi

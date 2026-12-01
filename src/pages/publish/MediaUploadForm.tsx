@@ -370,7 +370,7 @@ export function MediaUploadForm({ editEvent }: { editEvent?: NostrEvent }) {
       }
 
       const newFile: MediaFile = {
-        id: Math.random().toString(36).substr(2, 9),
+        id: crypto.randomUUID(),
         file,
         name: file.name,
         type: mediaType,
@@ -489,7 +489,7 @@ export function MediaUploadForm({ editEvent }: { editEvent?: NostrEvent }) {
         } catch { /* silent */ }
 
         const newFile: MediaFile = {
-          id: Math.random().toString(36).substr(2, 9),
+          id: crypto.randomUUID(),
           file: picked.file,
           name: picked.name,
           type: picked.mimeType.startsWith('image/') ? 'image' : 'document',
