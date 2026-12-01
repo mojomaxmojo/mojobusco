@@ -16,8 +16,8 @@ Datum: Audit-Run via Shakespeare, **read-only** (keine Dateien geändert, kein C
 | F6 | `.gitignore` deckt **nicht** ab: `*.keystore`, `*.jks`, `*.p12`, `*.pem`, `*.rsi`. (`.env*` ist korrekt abgedeckt, `local.properties` auch) | mittel | `.gitignore` | Ergänzen |
 | F7 | **GSC Private Key** im Klartext in systemd-Env-Datei auf dem VPS (nur aus Repo nicht sichtbar, `.env.example` leer). Korrekt via `process.env`, niemals im Bundle | info | `server/services/gsc-client.js:26-27,173-174` | OK, Server-seitig prüfen |
 | F8 | `server/ai-api` API-Keys (ANTHROPIC/OPENROUTER/XAI) nur via `process.env` — korrekt, kein Klartext im Repo. Env-Datei liegt **nicht** im Repo | info | `server/server.js:239-241,274-276` | OK, Server-seitig prüfen |
-| F9 | `npm audit` konnte in dieser Umgebung **nicht** laufen (kein node_modules installiert, kein npm) | mittel | – | Auf Build-Maschine nachholen |
-| F10 | Git-Historie-Scan (`-S nsec1`) konnte nicht laufen: isomorphic-git 1.32.1 unterstützt `-S` nicht, Log-Läufe timeout | mittel | – | Auf echter Git-Installation nachholen |
+| F9 | ~~`npm audit` konnte in dieser Umgebung nicht laufen~~ **Abgeschlossen (VPS 2026-11):** `npm audit --omit=dev` → 9 Meldungen. `npm audit fix` ohne `--force` ausgeführt (cross-spawn critical = Windows-only, + 5 low). **Akzeptierte Rest-Risiken:** (a) `katex` (prototype pollution, via @milkdown/remark-math-Kette) — Fix nur via `audit fix --force` mit **breaking** milkdown-Downgrade auf 7.6.1 → separates Upgrade-Fenster nötig; (b) `zod` <4.6.6 (memory exhaustion, via @nostrify) — **kein Fix verfügbar**, nostrify-Upstream muss ziehen → bei nächstem Release updaten | niedrig | `package-lock.json` | teilweise geschlossen, Rest dokumentiert-akzeptiert |
+| F10 | ~~Git-Historie-Scan konnte nicht laufen~~ **Abgeschlossen (VPS 2026-11):** `git log --all -S "nsec1"` → 11 Commits (alle Code/Doku-Platzhalter); Full-Key-Regex-Scan (`nsec1[a-zA-Z0-9]{58}`) über alle betroffenen Commits → **0 Treffer**. Kategorie B bestätigt, **keine Rotation nötig** | geschlossen | – | ✅ erledigt |
 | F11 | Krypto-Abhängigkeiten (@noble/curves, @noble/hashes, @noble/ciphers) teilweise in **alten Versionen** im Lock (1.2.0 / 1.3.1 neben 2.x) | niedrig | `package-lock.json` | Bereinigung bei nächstem Update |
 | F12 | `assumed-token`: `VITE_ASSISTANT_TOKEN` ist deprecated & leer (`.env.production` nur Kommentar) — kein aktives Secret im Frontend | info | `.env.production:10` | OK |
 | F13 | Kein `obtainium.json` im Repo gefunden — Update-Quelle für APK nicht aus Repo prüfbar | info | – | Manuell klären |
@@ -69,9 +69,22 @@ Anmerkung: `node_modules` ist in dieser Umgebung nicht installiert; die @nostrif
 - Rewrite-Skripte setzen nsecs als ENV voraus (F3) — nicht im Repo, aber unsichere Praxis.
 - → **Keine Rotation nötig.** Empfehlung: nsec-Feld im LoginUI entwerten/warnen (prophylaktisch), damit zukünftige Fehlbedienung nicht stillschweigend einen Klartext-Key erzeugt. Wenn der Git-Historie-Scan (F10) später ein nsec findet → Kategorie D (dann Rotation).
 
-## 7. Nicht aus diesem Repo prüfbar (Mensch)
+## 7. Nicht aus diesem Repo prüfbar (Mensch) — Stand 2026-11
 
-- VPS: systemd-Env-Dateien (`ai-api.env`, GSC-Key), Dateirechte, offene Ports (3002 nur auf 127.0.0.1?)
+**Abgeschlossen (VPS, verifiziert):**
+- ✅ Port 3002 lauscht nur auf `127.0.0.1` (ss -tlnp)
+- ✅ TLS: TLSv1.0 auf allen 4 Hosts abgelehnt (check-tls.sh 16/16 PASS; CentminMod
+  global via `/usr/local/nginx/conf/ssl_include.conf`, dort `TLSv1.2 TLSv1.3`)
+- ✅ HSTS auf allen 4 Hosts (www.co + .org nachgepatcht, `includeSubDomains`)
+- ✅ ACME: acme.sh v3.1.7 (CentminMod), Zertifikate 80 Tage (.co) / 47 Tage (.org) Restlaufzeit
+
+**Noch offen (Mensch):**
+- VPS: Dateirechte der systemd-Env-Dateien (`ai-api.env`, GSC-Key); systemd-Härtung
+  (deploy/systemd-Referenz-Unit)
+- DNS: CAA/DNSSEC/SPF-DMARC für mojobus.co und .org
+- APK: Keystore-Sicherheit, Signatur, Obtainium-Update-Quelle
+- Backup: 3-2-1 (Borg) einrichten + erster Restore-Test
+- F3: eigener Publisher-Key für rewrite-Skripte
 - TLS: Zertifikatsablauf, TLS-Versionen, HSTS-Header live
 - DNS: DNSSEC/CAA-Records, Subdomain-Takeover-Risiken
 - APK: Keystore-Sicherheit, Signatur, Obtainium-Update-Quelle
@@ -85,8 +98,8 @@ Anmerkung: `node_modules` ist in dieser Umgebung nicht installiert; die @nostrif
 3. **F2** nsec-Login durch NIP-07/46-Migration ersetzen (UI-Hinweis) — 60–120 min
 4. **F3** eigener Publisher-Key für Rewrite-Skripte (ENV-seitig, Phase 1/2) — 30 min
 5. **F5** IDs auf `crypto.randomUUID()` — 15 min
-6. **F9/F10** npm audit + History-Scan auf Build-Maschine — 20 min
-7. Phase 2 (nginx/systemd/Doku-Artefakte) — 90–120 min
+6. ~~**F9/F10** npm audit + History-Scan~~ — ✅ erledigt (VPS, siehe Tabelle)
+7. ~~Phase 2 (nginx/systemd/Doku-Artefakte)~~ — ✅ erledigt (e893a80; TLS/HSTS live fixiert 2026-11, 16/16 PASS)
 
 ---
 **STOPP — Phase 0 abgeschlossen. Warte auf Freigabe für Phase 1.**
