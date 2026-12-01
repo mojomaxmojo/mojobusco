@@ -1,5 +1,34 @@
 # MojoBus – Changelog-Archiv
 
+## Security-Audit 2026-11 (Phase 0–2, Commit a9c5b50 / e893a80)
+
+**Ergebnis:** nsec-Lage **Kategorie B** (kein Secret im Repo/Bundle/APK,
+Autoren nutzen NIP-07-Extension in Produktion) → **keine Rotation nötig**.
+Bericht: `SECURITY-AUDIT.md` (Befunde F1–F13).
+
+**Phase 1 Fixes (a9c5b50):**
+- F1 `useSendContactDM.ts`: nip44 **vor** nip04 priorisiert (nip04 deprecated,
+  AES-CBC ohne MAC) — nip04 nur noch als Fallback für alte Extensions.
+- F5 5× `Math.random()`-IDs → `crypto.randomUUID()` (CreateVideoDialog,
+  useTripUpload, tiktokUpload, MediaUploadForm×2).
+- F6 `.gitignore`: `*.keystore|*.jks|*.p12|*.pem|*.rsi` ergänzt.
+- F2-light: nsec-Warnhinweis im LoginDialog existierte bereits (keine Änderung).
+- F4 `docs/PHASE2_ARTIKEL_LINK_REWRITE.md`: Security-Warnblock am
+  NOSTR_NSEC-ENV-Beispiel (Shell-History-Risiko, `read -s`/`env`-Muster).
+
+**Phase 2 Artefakte (e893a80, alle `# NICHT AUSGEFÜHRT — manuell prüfen`):**
+`deploy/nginx/mojobus.conf` (TLS 1.2/1.3, HSTS, ai-api nur 127.0.0.1-Proxy),
+`deploy/systemd/mojobus-ai-api.service` (EnvironmentFile, User=nginx,
+Sandbox), `deploy/scripts/check-tls.sh`, `docs/DNS-CAA-DNSSEC.md`,
+`docs/BACKUP.md` (3-2-1 + Borg, Restore-Test-Pflicht), `docs/TOR-ONION.md`
+(⚠ `/var/lib/tor/<service>/` muss ins Backup, sonst Onion-Adresse verloren),
+`docs/INCIDENT-RUNBOOK.md` (nsec-Leak/VPS/TLS/Relay).
+
+**Offen:** F3 (eigener Publisher-Key für rewrite-Skripte — Grundsatz-
+entscheidung), F9/F10 (npm audit + Git-History-Scan auf echter Maschine),
+Mensch-Checks VPS/TLS/DNS/APK. AGENTS.md ergänzt: Secret-Regeln +
+Math.random-Verbot in Krypto-Kontexten.
+
 ## R4 Autonome Schlussrunde: Phase 2 gemappt, wp-content-Medien, Verify-Kit 11/11 (2026-10-14/15)
 
 **Endstand (live verifiziert 21:59):** 1943-Key-301-Map (+40 human-decided,

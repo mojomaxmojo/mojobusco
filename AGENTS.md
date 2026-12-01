@@ -53,6 +53,21 @@ Verzeichniss /projects/mojobusco/
     Grund: Die Autoren-Pubkeys werden auch in anderen Nostr-Clients
     (Primal, Amethyst) für private Posts genutzt, die nichts mit
     mojobus.co zu tun haben. `#t`-Hashtag-Filter allein reicht nicht.
+16. **Keine Secrets in Code/Logs/Commits.** nsec/Private Keys/API-Keys/
+    Tokens erscheinen niemals vollständig im Quellcode, in Log-Ausgaben,
+    Screenshots oder Commit-Messages — nur maskiert (ersten 8 Zeichen).
+    Neue Konfiguration via `process.env`/`import.meta.env` (Vite-Prefix
+    `VITE_` nur für nicht-sensible Werte). Siehe `SECURITY-AUDIT.md`.
+17. **Signer-Interface statt Roh-Keys.** Publishing nutzt den aktiven
+    Signer des Users (NIP-07-Extension bevorzugt, dann NIP-46-Bunker;
+    nsec-Eingabe nur mit Warnhinweis im LoginUI). Server-Skripte (ai-api,
+    systemd) lesen Keys ausschließlich via `EnvironmentFile=`, nie via
+    `Environment=` mit Klartext.
+18. **Math.random() in Krypto-Kontexten verboten.** IDs/Nonce/Token-artige
+    Werte → `crypto.randomUUID()` bzw. `crypto.getRandomValues()`.
+    `Math.random()` nur für Optik/Animation/Auswahl.
+19. **DM-Verschlüsselung: nip44 vor nip04.** nip04 ist deprecated
+    (AES-CBC ohne MAC) — nur als Fallback für Extensions ohne nip44.
 ---
 
 ## 🗂️ Kontext nach Aufgabe (nur die relevante Datei lesen!)

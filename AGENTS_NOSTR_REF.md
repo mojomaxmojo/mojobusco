@@ -268,6 +268,52 @@ fontFamily: { sans: ['Inter Variable', 'system-ui', 'sans-serif'] }
 
 ---
 
+## Signer-Muster (Security-Audit Phase 3, 2026-11)
+
+**Prinzip: Signer-Interface statt Roh-Keys.** Der App-Code sieht nie einen
+Secret Key — er kennt nur das Signer-Interface.
+
+### Login-Typen (aktiv)
+
+| Typ | Quelle | Secret sichtbar für App? |
+|-----|--------|--------------------------|
+| `extension` (NIP-07) | Alby/nos2x/Amber — **Produktionsstandard** | ❌ nie |
+| `bunker` (NIP-46) | `bunker://`-URI, Key liegt auf Bunker-Server | ❌ nie |
+| `nsec` | LoginDialog/SignupDialog | ⚠ ja — Klartext im localStorage (`nostr:login`) |
+
+Login-Instanziierung: `src/hooks/useLoginActions.ts` (nsec/bunker/extension),
+Aktivierung: `NostrLoginProvider storageKey='nostr:login'` in `src/App.tsx`.
+
+### Signer benutzen (nie einen Key übergeben!)
+
+```typescript
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+
+const { user } = useCurrentUser();
+// Signieren des eigenen Events: über publish-Hook (useNostrPublish),
+// der intern den aktiven Signer nutzt.
+// DM-Encryption (nip44 FIRST, nip04 nur Fallback — nip04 deprecated):
+const signer = user.signer as unknown as DMSignerExtensions;
+const encrypted = signer.nip44
+  ? await signer.nip44.encrypt(recipientPubkey, plaintext)
+  : await signer.nip04!.encrypt(recipientPubkey, plaintext);
+```
+
+### Server-Skripte (Node, kein Browser-Signer)
+
+Keys ausschließlich via `process.env` (systemd `EnvironmentFile=`),
+niemals im Code/Logs. Für Publishing-Automatisierung gilt (Audit F3):
+langfristig separater Publisher-Key statt Autoren-nsecs.
+
+### Verbotene Muster
+
+- `Math.random()` für IDs/Nonce/Token → `crypto.randomUUID()`
+- Secret Keys als Argument/Log-Ausgabe/Screenshot
+- `Environment=` mit Klartext in systemd-Units
+- nip04-Bevorzugung gegenüber nip44
+
+---
+
 ## shadcn/ui Komponenten (verfügbar)
 
 Accordion, Alert, AlertDialog, AspectRatio, Avatar, Badge, Breadcrumb, Button, Calendar, Card, Carousel, Chart, Checkbox, Collapsible, Command, ContextMenu, Dialog, Drawer, DropdownMenu, Form, HoverCard, InputOTP, Input, Label, Menubar, NavigationMenu, Pagination, Popover, Progress, RadioGroup, Resizable, ScrollArea, Select, Separator, Sheet, Sidebar, Skeleton, Slider, Switch, Table, Tabs, Textarea, Toast, ToggleGroup, Toggle, Tooltip
