@@ -59,6 +59,15 @@ NOSTR_NSEC=nsec1(Max) NOSTR_NSEC2=nsec1(Susanne) \
 ARTICLE_REWRITE_DELAY_MS=1500 \
 npm run rewrite:articles -- --publish
 
+> ⚠️ **SECURITY (Audit F4, 2026-11):** `NOSTR_NSEC*` sind die
+> **Haupt-Autoren-Identitäten**. NIEMALS:
+> - den Befehl mit nsec in die Shell-History tippen → stattdessen per
+>   `read -s` einlesen oder ENV nur für den einen Aufruf setzen
+>   (z. B. `env NOSTR_NSEC="$(cat /secure/path/nsec-max)" npm run …`),
+> - nsec in Dateien, Logs, Screenshots oder Skript-Kommentaren ablegen.
+> Langfristig (Audit-Empfehlung F3): eigenständigen Publisher-Key
+> verwenden, der nur die Artikel-Republishes signieren kann.
+
 # Einzelartikel-Test:
 npm run rewrite:articles -- --publish --only wp-97264   # d-tag-Substring ODER naddr
 ```
