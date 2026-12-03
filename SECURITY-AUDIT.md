@@ -16,7 +16,7 @@ Datum: Audit-Run via Shakespeare, **read-only** (keine Dateien geändert, kein C
 | F6 | `.gitignore` deckt **nicht** ab: `*.keystore`, `*.jks`, `*.p12`, `*.pem`, `*.rsi`. (`.env*` ist korrekt abgedeckt, `local.properties` auch) | mittel | `.gitignore` | Ergänzen |
 | F7 | **GSC Private Key** im Klartext in systemd-Env-Datei auf dem VPS (nur aus Repo nicht sichtbar, `.env.example` leer). Korrekt via `process.env`, niemals im Bundle | info | `server/services/gsc-client.js:26-27,173-174` | OK, Server-seitig prüfen |
 | F8 | `server/ai-api` API-Keys (ANTHROPIC/OPENROUTER/XAI) nur via `process.env` — korrekt, kein Klartext im Repo. Env-Datei liegt **nicht** im Repo | info | `server/server.js:239-241,274-276` | OK, Server-seitig prüfen |
-| F9 | ~~`npm audit` konnte in dieser Umgebung nicht laufen~~ **Abgeschlossen (VPS 2026-11):** `npm audit --omit=dev` → 9 Meldungen. `npm audit fix` ohne `--force` ausgeführt (cross-spawn critical = Windows-only, + 5 low). **Akzeptierte Rest-Risiken:** (a) `katex` (prototype pollution, via @milkdown/remark-math-Kette) — Fix nur via `audit fix --force` mit **breaking** milkdown-Downgrade auf 7.6.1 → separates Upgrade-Fenster nötig; (b) `zod` <4.6.6 (memory exhaustion, via @nostrify) — **kein Fix verfügbar**, nostrify-Upstream muss ziehen → bei nächstem Release updaten | niedrig | `package-lock.json` | teilweise geschlossen, Rest dokumentiert-akzeptiert |
+| F9 | ~~`npm audit` konnte in dieser Umgebung nicht laufen~~ **Abgeschlossen (VPS 2026-11/12):** `npm audit --omit=dev` → 15 Meldungen. **Behoben:** `cross-spawn` 7.0.6 → **7.1.2** (critical, Windows-only — lock-bump, Commit in deploy-repo). **Akzeptierte Rest-Risiken:** (a) `katex` (prototype pollution, via @milkdown/remark-math-Kette) — Fix nur via `audit fix --force` mit **breaking** milkdown-Downgrade auf 7.6.1 → separates Upgrade-Fenster; (b) `zod` <4.6.6 (memory exhaustion, via @nostrify) — **kein Fix verfügbar**, nostrify-Upstream muss ziehen; (c) `ws` < fix (via @remotion dev-Kette) — löst sich beim nächsten Remotion-Update. Dev-Only-Ketten (vitest/tinypool RCE, postcss-selector-parser, elliptic) betreffen Produktionsbundle nicht | niedrig | `package-lock.json` | teilweise geschlossen, Rest dokumentiert-akzeptiert |
 | F10 | ~~Git-Historie-Scan konnte nicht laufen~~ **Abgeschlossen (VPS 2026-11):** `git log --all -S "nsec1"` → 11 Commits (alle Code/Doku-Platzhalter); Full-Key-Regex-Scan (`nsec1[a-zA-Z0-9]{58}`) über alle betroffenen Commits → **0 Treffer**. Kategorie B bestätigt, **keine Rotation nötig** | geschlossen | – | ✅ erledigt |
 | F11 | Krypto-Abhängigkeiten (@noble/curves, @noble/hashes, @noble/ciphers) teilweise in **alten Versionen** im Lock (1.2.0 / 1.3.1 neben 2.x) | niedrig | `package-lock.json` | Bereinigung bei nächstem Update |
 | F12 | `assumed-token`: `VITE_ASSISTANT_TOKEN` ist deprecated & leer (`.env.production` nur Kommentar) — kein aktives Secret im Frontend | info | `.env.production:10` | OK |
@@ -77,6 +77,12 @@ Anmerkung: `node_modules` ist in dieser Umgebung nicht installiert; die @nostrif
   global via `/usr/local/nginx/conf/ssl_include.conf`, dort `TLSv1.2 TLSv1.3`)
 - ✅ HSTS auf allen 4 Hosts (www.co + .org nachgepatcht, `includeSubDomains`)
 - ✅ ACME: acme.sh v3.1.7 (CentminMod), Zertifikate 80 Tage (.co) / 47 Tage (.org) Restlaufzeit
+- ✅ **Post-Quantum TLS (2026-12-03 verifiziert):** nginx 1.31.10 / OpenSSL 3.5.9 —
+  `s_client -groups X25519MLKEM768`-Handshake gelingt (TLS_AES_256_GCM_SHA384),
+  klassischer X25519-Fallback ebenfalls. PQ-Hybrid (ML-KEM-768, NIST FIPS 203)
+  läuft per **OpenSSL-Default-Gruppenliste** (kein `ssl_ecdh_curve`/`ssl_conf_command`
+  in den Configs) → **keine Config-Änderung nötig**.
+  ⚠️ Regel: PQ-Gruppen nicht per Config einschränken — OpenSSL-Default übernehmen.
 
 **Noch offen (Mensch):**
 - VPS: Dateirechte der systemd-Env-Dateien (`ai-api.env`, GSC-Key); systemd-Härtung
